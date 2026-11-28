@@ -17,6 +17,7 @@ export interface ProbeView {
   tcpMs: string;
   https: string;
   error: string;
+  note: string;
 }
 
 export interface NetworkPageModel {
@@ -90,6 +91,7 @@ function probesFrom(checks: unknown[]): ProbeView[] {
     tcpMs: probe.tcp_ms == null || probe.tcp_ms === "" ? "-" : String(probe.tcp_ms),
     https: probe.https_status == null || probe.https_status === "" ? "-" : String(probe.https_status),
     error: text(probe.error),
+    note: text(probe.note),
   }));
 }
 
@@ -177,7 +179,7 @@ export function renderNetworkPage(model: NetworkPageModel, language: DisplayLang
   const probeRows = model.probes
     .map(
       (probe) =>
-        `<tr><td>${escapeHtml(probe.target)}</td><td>${escapeHtml(probe.via)}</td><td>${escapeHtml(probe.dnsMs)}</td><td>${escapeHtml(probe.tcpMs)}</td><td>${escapeHtml(probe.https)}</td><td>${escapeHtml(probe.error)}</td></tr>`,
+        `<tr><td>${escapeHtml(probe.target)}</td><td>${escapeHtml(probe.via)}</td><td>${escapeHtml(probe.dnsMs)}</td><td>${escapeHtml(probe.tcpMs)}</td><td>${escapeHtml(probe.https)}</td><td>${escapeHtml(probe.note || probe.error)}</td></tr>`,
     )
     .join("");
   const consistency = model.consistency
@@ -217,7 +219,7 @@ export function renderNetworkPage(model: NetworkPageModel, language: DisplayLang
     </section>
     ${
       probeRows
-        ? `<section class="panel"><h3>${zh ? "连通性明细" : "Connectivity detail"}</h3><div class="table-wrap"><table class="network-table"><thead><tr><th>Target</th><th>Path</th><th>DNS ms</th><th>TCP ms</th><th>HTTPS</th><th>Error</th></tr></thead><tbody>${probeRows}</tbody></table></div></section>`
+        ? `<section class="panel"><h3>${zh ? "连通性明细" : "Connectivity detail"}</h3><div class="table-wrap"><table class="network-table"><thead><tr><th>Target</th><th>Path</th><th>DNS ms</th><th>TCP ms</th><th>HTTPS</th><th>${zh ? "说明" : "Note"}</th></tr></thead><tbody>${probeRows}</tbody></table></div></section>`
         : ""
     }
   `;

@@ -9,6 +9,9 @@ from netcheck.classify import is_web_scheme
 from netcheck.i18n import msg
 from netcheck.models import CheckResult, RunContext
 
+AUTH_API_HOSTS = {"api.openai.com", "api.anthropic.com"}
+REGION_BLOCK_STATUSES = {403, 451}
+
 
 def probe_target(host: str, via: str, timeout: float, proxy_url: str | None = None) -> dict[str, Any]:
     row: dict[str, Any] = {
@@ -78,42 +81,102 @@ def _https_via_proxy(host: str, timeout: float, proxy_url: str) -> tuple[int | N
         return None, type(exc).__name__
 
 
-def summarize_connectivity(probes: list[dict[str, Any]], proxy_active: bool, lang: str) -> CheckResult:
-    def ok_count(via: str) -> tuple[int, int]:
-        rows = [item for item in probes if item["via"] == via and item.get("error") != "no-proxy"]
-        good = [item for item in rows if item.get("https_status")]
-        return len(good), len(rows)
+def classify_https_status(target: str, status: int | None, error: str = "") -> str:
+    """Classify one HTTPS probe. Network errors stay fail; HTTP responses never do."""
+    if error in {"no-proxy", "socks-not-probed"}:
+        return "skip"
+    if error or status is None:
+        return "fail"
+    if 200 <= status < 400:
+        return "ok"
+    if status == 401 and target in AUTH_API_HOSTS:
+        return "ok"
+    return "warn"
 
-    direct_ok, direct_total = ok_count("direct")
-    proxy_ok, proxy_total = ok_count("proxy")
-    active_ok, active_total = (proxy_ok, proxy_total) if proxy_active else (direct_ok, direct_total)
-    ai_hosts = {"api.openai.com", "chatgpt.com", "claude.ai", "api.anthropic.com"}
-    active_rows = [item for item in probes if item["via"] == ("proxy" if proxy_active else "direct")]
-    ai_bad = [item["target"] for item in active_rows if item["target"] in ai_hosts and not item.get("https_status")]
-    if active_total and active_ok == 0:
+
+def probe_note(target: str, status: int | None, error: str, lang: str) -> str:
+    outcome = classify_https_status(target, status, error)
+    if outcome == "fail":
+        return error or msg(lang, "没有 HTTPS 响应", "no HTTPS response")
+    if outcome != "warn" or status is None:
+        return ""
+    if status in REGION_BLOCK_STATUSES:
+        return msg(
+            lang,
+            f"可达，但可能被地区限制（HTTP {status}）",
+            f"reachable but possibly region-blocked (HTTP {status})",
+        )
+    return msg(lang, f"意外的 HTTP {status}", f"unexpected HTTP {status}")
+
+
+def annotate_probe(probe: dict[str, Any], lang: str) -> dict[str, Any]:
+    status = probe.get("https_status")
+    status_code = status if isinstance(status, int) else None
+    error = str(probe.get("error") or "")
+    target = str(probe.get("target") or "")
+    noted = dict(probe)
+    noted["outcome"] = classify_https_status(target, status_code, error)
+    noted["note"] = probe_note(target, status_code, error, lang)
+    return noted
+
+
+def summarize_connectivity(probes: list[dict[str, Any]], proxy_active: bool, lang: str) -> CheckResult:
+    annotated = [annotate_probe(probe, lang) for probe in probes]
+
+    def rows_for(via: str) -> list[dict[str, Any]]:
+        return [item for item in annotated if item.get("via") == via and item.get("outcome") != "skip"]
+
+    direct_rows = rows_for("direct")
+    proxy_rows = rows_for("proxy")
+    active_rows = proxy_rows if proxy_active else direct_rows
+    direct_ok = sum(item["outcome"] == "ok" for item in direct_rows)
+    proxy_ok = sum(item["outcome"] == "ok" for item in proxy_rows)
+    if any(item["outcome"] == "fail" for item in active_rows):
         status = "fail"
-    elif ai_bad or (active_total and active_ok < active_total):
+    elif any(item["outcome"] == "warn" for item in active_rows):
         status = "warn"
-    elif active_total:
+    elif any(item["outcome"] == "ok" for item in active_rows):
         status = "ok"
     else:
         status = "skip"
+    notes = [f"{item['target']}：{item['note']}" for item in active_rows if item.get("note") and item["outcome"] != "fail"]
+    fail_notes = [f"{item['target']}：{item['note']}" for item in active_rows if item["outcome"] == "fail"]
     detail = msg(
         lang,
-        f"直连 HTTPS 成功 {direct_ok}/{direct_total}；经代理 HTTPS 成功 {proxy_ok}/{proxy_total}。",
-        f"Direct HTTPS succeeded for {direct_ok}/{direct_total}; via proxy {proxy_ok}/{proxy_total}.",
+        f"直连 HTTPS 正常 {direct_ok}/{len(direct_rows)}；经代理 HTTPS 正常 {proxy_ok}/{len(proxy_rows)}。",
+        f"Direct HTTPS ok {direct_ok}/{len(direct_rows)}; via proxy {proxy_ok}/{len(proxy_rows)}.",
     )
-    if ai_bad:
+    if notes or fail_notes:
+        detail = detail + " " + " ".join(notes + fail_notes)
+    region_blocked = [item for item in active_rows if item.get("https_status") in REGION_BLOCK_STATUSES]
+    unexpected = [
+        item
+        for item in active_rows
+        if item["outcome"] == "warn" and item.get("https_status") not in REGION_BLOCK_STATUSES
+    ]
+    if status == "fail":
         suggestion = msg(
             lang,
-            "部分 AI 域名没有返回 HTTPS 状态。检查代理分流、DNS 和这些域名是否被当前出口放行：" + "、".join(ai_bad) + "。",
-            "Some AI domains returned no HTTPS status. Check proxy rules, DNS, and whether this exit allows: " + ", ".join(ai_bad) + ".",
+            "有目标出现网络错误或超时。先确认代理进程、DNS 和防火墙，再重试。",
+            "A target timed out or failed in the network. Check the proxy process, DNS, and firewall, then retry.",
         )
-    elif status == "fail":
+    elif region_blocked and unexpected:
         suggestion = msg(
             lang,
-            "当前路径上的目标都连不上。先确认代理进程、系统时间和防火墙，再重试。",
-            "None of the targets connected on the active path. Check the proxy process, clock, and firewall, then retry.",
+            "有地址能连上但返回了地区限制或意外状态码。对照出口国家看 403/451，并核对其他 4xx/5xx。",
+            "Some hosts are reachable but returned a region block or another unexpected status. Compare 403/451 with the egress country, and check the other 4xx/5xx codes.",
+        )
+    elif region_blocked:
+        suggestion = msg(
+            lang,
+            "这些地址能连上，但 HTTP 403/451 常常表示地区限制。确认当前出口国家是否被目标站点接受。",
+            "These hosts are reachable, but HTTP 403/451 often means a region block. Check whether the egress country is accepted.",
+        )
+    elif unexpected:
+        suggestion = msg(
+            lang,
+            "这些地址返回了意外的 HTTP 状态。详情里带有状态码，请和出口国家一起看。",
+            "These hosts returned unexpected HTTP statuses. The detail includes the status code; compare it with the egress country.",
         )
     else:
         suggestion = msg(lang, "主要目标可以完成 DNS、TCP 443 和 HTTPS 握手。", "The main targets completed DNS, TCP 443, and HTTPS.")
@@ -122,7 +185,7 @@ def summarize_connectivity(probes: list[dict[str, Any]], proxy_active: bool, lan
         status=status,  # type: ignore[arg-type]
         detail=detail,
         suggestion=suggestion,
-        data={"probes": probes},
+        data={"probes": annotated},
     )
 
 

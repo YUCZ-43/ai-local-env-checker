@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from netcheck.checks.connectivity import summarize_connectivity
+from netcheck.checks.connectivity import classify_https_status, summarize_connectivity
 from netcheck.checks.ipv6_leak import run as run_ipv6
 from netcheck.checks.local_network import summarize_interfaces
 from netcheck.checks.proxy import select_proxy, summarize_proxy
@@ -209,6 +209,19 @@ def test_geo_parsers_do_not_call_network():
     assert sb["source"] == "ip.sb"
 
 
+def test_https_status_classification():
+    assert classify_https_status("github.com", 200) == "ok"
+    assert classify_https_status("google.com", 302) == "ok"
+    assert classify_https_status("api.openai.com", 401) == "ok"
+    assert classify_https_status("api.anthropic.com", 401) == "ok"
+    assert classify_https_status("github.com", 401) == "warn"
+    assert classify_https_status("claude.ai", 403) == "warn"
+    assert classify_https_status("claude.ai", 451) == "warn"
+    assert classify_https_status("api.openai.com", 421) == "warn"
+    assert classify_https_status("chatgpt.com", 500) == "warn"
+    assert classify_https_status("chatgpt.com", None, "TimeoutError") == "fail"
+
+
 def test_connectivity_summary_and_watch_diff():
     probes = [
         {"target": "github.com", "via": "direct", "https_status": 200, "error": ""},
@@ -224,6 +237,42 @@ def test_connectivity_summary_and_watch_diff():
         "en",
     )
     assert empty.status == "fail"
+    blocked = summarize_connectivity(
+        [
+            {"target": "github.com", "via": "direct", "https_status": 200, "error": ""},
+            {"target": "claude.ai", "via": "direct", "https_status": 403, "error": ""},
+            {"target": "api.openai.com", "via": "direct", "https_status": 421, "error": ""},
+            {"target": "chatgpt.com", "via": "direct", "https_status": 451, "error": ""},
+        ],
+        False,
+        "zh",
+    )
+    assert blocked.status == "warn"
+    assert "可达，但可能被地区限制（HTTP 403）" in blocked.detail
+    assert "可达，但可能被地区限制（HTTP 451）" in blocked.detail
+    assert "意外的 HTTP 421" in blocked.detail
+    assert blocked.data["probes"][1]["outcome"] == "warn"
+    english = summarize_connectivity(
+        [{"target": "claude.ai", "via": "direct", "https_status": 403, "error": ""}],
+        False,
+        "en",
+    )
+    assert "reachable but possibly region-blocked (HTTP 403)" in english.detail
+    authed = summarize_connectivity(
+        [{"target": "api.openai.com", "via": "direct", "https_status": 401, "error": ""}],
+        False,
+        "en",
+    )
+    assert authed.status == "ok"
+    mixed = summarize_connectivity(
+        [
+            {"target": "github.com", "via": "direct", "https_status": 200, "error": ""},
+            {"target": "chatgpt.com", "via": "direct", "https_status": None, "error": "TimeoutError"},
+        ],
+        False,
+        "en",
+    )
+    assert mixed.status == "fail"
     assert watch_changes(
         {"direct_ipv4": "203.0.113.10", "proxy_enabled": False, "dns_servers": ["192.0.2.53"], "dns_egress_ips": []},
         {"direct_ipv4": "198.51.100.23", "proxy_enabled": True, "proxy_display": "http://192.0.2.1:7890", "dns_servers": ["192.0.2.53"], "dns_egress_ips": ["203.0.113.8"]},

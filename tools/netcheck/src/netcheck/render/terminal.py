@@ -40,6 +40,8 @@ def render_terminal(results: list[CheckResult], *, lang: str, console: Console |
             probe_table.add_column("DNS ms")
             probe_table.add_column("TCP ms")
             probe_table.add_column("HTTPS")
+            probe_table.add_column(msg(lang, "结论", "Outcome"))
+            probe_table.add_column(msg(lang, "说明", "Note"))
             probe_table.add_column(msg(lang, "错误", "Error"))
             for probe in probes:
                 probe_table.add_row(
@@ -48,6 +50,8 @@ def render_terminal(results: list[CheckResult], *, lang: str, console: Console |
                     _cell(probe.get("dns_ms")),
                     _cell(probe.get("tcp_ms")),
                     _cell(probe.get("https_status")),
+                    _cell(probe.get("outcome")),
+                    _cell(probe.get("note")),
                     str(probe.get("error") or ""),
                 )
             out.print(probe_table)

@@ -48,8 +48,8 @@
     {
       "name": "connectivity",
       "status": "warn",
-      "details": "直连 HTTPS 成功 1/6；经代理 HTTPS 成功 5/6。",
-      "value": "部分 AI 域名没有返回 HTTPS 状态。"
+      "details": "直连 HTTPS 正常 0/1；经代理 HTTPS 正常 1/2。claude.ai：可达，但可能被地区限制（HTTP 403）。",
+      "value": "这些地址能连上，但 HTTP 403/451 常常表示地区限制。"
     },
     {
       "name": "webrtc",
@@ -146,8 +146,8 @@
       {
         "name": "connectivity",
         "status": "warn",
-        "detail": "直连 HTTPS 成功 1/6；经代理 HTTPS 成功 5/6。",
-        "suggestion": "部分 AI 域名没有返回 HTTPS 状态。",
+        "detail": "直连 HTTPS 正常 0/1；经代理 HTTPS 正常 1/2。claude.ai：可达，但可能被地区限制（HTTP 403）。",
+        "suggestion": "这些地址能连上，但 HTTP 403/451 常常表示地区限制。确认当前出口国家是否被目标站点接受。",
         "data": {
           "probes": [
             {
@@ -156,6 +156,8 @@
               "dns_ms": 18.0,
               "tcp_ms": null,
               "https_status": null,
+              "outcome": "fail",
+              "note": "TimeoutError",
               "error": "TimeoutError"
             },
             {
@@ -164,6 +166,8 @@
               "dns_ms": 12.0,
               "tcp_ms": 86.0,
               "https_status": 200,
+              "outcome": "ok",
+              "note": "",
               "error": ""
             },
             {
@@ -172,6 +176,8 @@
               "dns_ms": 14.0,
               "tcp_ms": 91.0,
               "https_status": 403,
+              "outcome": "warn",
+              "note": "可达，但可能被地区限制（HTTP 403）",
               "error": ""
             }
           ]

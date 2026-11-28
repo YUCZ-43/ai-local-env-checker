@@ -13,6 +13,7 @@ describe("networkReport", () => {
     expect(model.consistency?.detail).toContain("US");
     expect(model.webrtcSteps.some((step) => step.includes("browserleaks.com/webrtc"))).toBe(true);
     expect(model.probes.some((probe) => probe.target === "chatgpt.com")).toBe(true);
+    expect(model.probes.find((probe) => probe.target === "claude.ai")?.note).toContain("HTTP 403");
   });
 
   it("keeps manual guidance when the report claims an automated WebRTC result", () => {

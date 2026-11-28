@@ -87,7 +87,7 @@ def _probe_section(results: list[CheckResult], lang: str) -> str:
         "<tr>"
         + "".join(
             f"<td>{html.escape(str(probe.get(key) if probe.get(key) not in (None, '') else '-'))}</td>"
-            for key in ("target", "via", "dns_ms", "tcp_ms", "https_status", "error")
+            for key in ("target", "via", "dns_ms", "tcp_ms", "https_status", "outcome", "note", "error")
         )
         + "</tr>"
         for probe in probes
@@ -95,7 +95,7 @@ def _probe_section(results: list[CheckResult], lang: str) -> str:
     title = msg(lang, "连通性明细", "Connectivity detail")
     return (
         f"<h2>{html.escape(title)}</h2><table><thead><tr>"
-        "<th>Target</th><th>Path</th><th>DNS ms</th><th>TCP ms</th><th>HTTPS</th><th>Error</th>"
+        "<th>Target</th><th>Path</th><th>DNS ms</th><th>TCP ms</th><th>HTTPS</th><th>Outcome</th><th>Note</th><th>Error</th>"
         f"</tr></thead><tbody>{body}</tbody></table>"
     )
 
