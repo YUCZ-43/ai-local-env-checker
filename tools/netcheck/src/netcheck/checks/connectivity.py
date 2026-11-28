@@ -10,7 +10,21 @@ from netcheck.i18n import msg
 from netcheck.models import CheckResult, RunContext
 
 AUTH_API_HOSTS = {"api.openai.com", "api.anthropic.com"}
+API_PROBE_PATHS = {
+    "api.openai.com": "/v1/models",
+    "api.anthropic.com": "/v1/models",
+}
 REGION_BLOCK_STATUSES = {403, 451}
+
+
+def probe_url(host: str) -> str:
+    path = API_PROBE_PATHS.get(host, "/")
+    return f"https://{host}{path}"
+
+
+def probe_headers(host: str) -> dict[str, str]:
+    """Host and Connection are per request so SNI and Host cannot leak across targets."""
+    return {"Host": host, "Connection": "close", "Accept": "application/json"}
 
 
 def probe_target(host: str, via: str, timeout: float, proxy_url: str | None = None) -> dict[str, Any]:
@@ -51,32 +65,37 @@ def probe_target(host: str, via: str, timeout: float, proxy_url: str | None = No
 
 
 def _https_direct(host: str, timeout: float) -> tuple[int | None, str]:
-    try:
-        import requests
-
-        session = requests.Session()
-        session.trust_env = False
-        response = session.get(f"https://{host}/", timeout=timeout, allow_redirects=False, proxies={})
-        return response.status_code, ""
-    except Exception as exc:
-        return None, type(exc).__name__
+    return _https_get(probe_url(host), host, timeout, None)
 
 
 def _https_via_proxy(host: str, timeout: float, proxy_url: str) -> tuple[int | None, str]:
     if not is_web_scheme(proxy_url):
         return None, "socks-not-probed"
+    return _https_get(probe_url(host), host, timeout, proxy_url)
+
+
+def _https_get(url: str, host: str, timeout: float, proxy_url: str | None) -> tuple[int | None, str]:
     try:
         import requests
+        from requests.adapters import HTTPAdapter
 
         session = requests.Session()
         session.trust_env = False
-        response = session.get(
-            f"https://{host}/",
-            timeout=timeout,
-            allow_redirects=False,
-            proxies={"http": proxy_url, "https": proxy_url},
-        )
-        return response.status_code, ""
+        adapter = HTTPAdapter(pool_connections=1, pool_maxsize=1, max_retries=0)
+        session.mount("https://", adapter)
+        session.mount("http://", adapter)
+        proxies = {"http": proxy_url, "https": proxy_url} if proxy_url else {}
+        try:
+            response = session.get(
+                url,
+                timeout=timeout,
+                allow_redirects=False,
+                proxies=proxies,
+                headers=probe_headers(host),
+            )
+            return response.status_code, ""
+        finally:
+            session.close()
     except Exception as exc:
         return None, type(exc).__name__
 

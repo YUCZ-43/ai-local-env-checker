@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from netcheck.checks.connectivity import classify_https_status, summarize_connectivity
+from netcheck.checks.connectivity import classify_https_status, probe_headers, probe_url, summarize_connectivity
 from netcheck.checks.ipv6_leak import run as run_ipv6
 from netcheck.checks.local_network import summarize_interfaces
 from netcheck.checks.proxy import select_proxy, summarize_proxy
@@ -158,7 +158,12 @@ def test_tool_proxy_parsers_and_selection():
     gnome = parse_gsettings_proxy({"mode": "'none'", "http_host": "''", "http_port": "0"})
     assert gnome["enabled"] is False
     inactive = summarize_proxy({"env": {}, "git": {}, "npm": {}, "pip": {}, "os": {"gnome": gnome}}, [], "zh")
-    assert "配置位置：无" in inactive.detail
+    assert inactive.detail == "未配置代理。"
+    assert inactive.data["display"] == "未配置代理"
+    assert "无  未配置" not in inactive.detail
+    rendered = inactive.to_dict()
+    assert rendered["detail"] == "未配置代理。"
+    assert rendered["data"]["display"] == "未配置代理"
     manual = parse_gsettings_proxy({"mode": "'manual'", "http_host": "'192.0.2.1'", "http_port": "7890"})
     assert manual["mapping"]["http"] == "http://192.0.2.1:7890"
     macos = parse_networksetup_proxy("Enabled: Yes\nServer: 192.0.2.1\nPort: 7890\n")
@@ -189,8 +194,36 @@ def test_consistency_and_ipv6_and_egress_classification():
     assert any(reason.startswith("timezone:") for reason in reasons)
     assert classify_consistency("China Standard Time", "zh-CN", "CN")[0] == "ok"
     assert classify_consistency("UTC", "en", "US")[0] == "warn"
-    assert classify_ipv6_leak(proxy_active=False, has_global_ipv6=True, direct_ipv6="2001:db8::1", proxy_ipv6=None) == "skip"
-    assert classify_ipv6_leak(proxy_active=True, has_global_ipv6=True, direct_ipv6="2001:db8::1", proxy_ipv6=None) == "fail"
+    assert classify_ipv6_leak(
+        proxy_active=False,
+        has_global_ipv6=True,
+        direct_ipv6="2001:db8::1",
+        proxy_ipv6=None,
+    ) == "skip"
+    assert classify_ipv6_leak(
+        proxy_active=True,
+        has_global_ipv6=True,
+        direct_ipv4="198.51.100.23",
+        proxy_ipv4="198.51.100.23",
+        direct_ipv6="2001:db8::1",
+        proxy_ipv6="2001:db8::2",
+    ) == "fail"
+    assert classify_ipv6_leak(
+        proxy_active=True,
+        has_global_ipv6=False,
+        direct_ipv4="198.51.100.23",
+        proxy_ipv4="198.51.100.23",
+        direct_ipv6=None,
+        proxy_ipv6=None,
+    ) == "ok"
+    assert classify_ipv6_leak(
+        proxy_active=True,
+        has_global_ipv6=True,
+        direct_ipv4="203.0.113.10",
+        proxy_ipv4="198.51.100.23",
+        direct_ipv6="2001:db8::1",
+        proxy_ipv6=None,
+    ) == "warn"
     assert classify_ipv6_leak(proxy_active=True, has_global_ipv6=False, direct_ipv6=None, proxy_ipv6=None) == "ok"
     assert classify_egress(direct_ip=None, proxy_active=True, proxy_ip=None, hosting=None) == "fail"
     assert classify_egress(direct_ip="203.0.113.10", proxy_active=True, proxy_ip="198.51.100.23", hosting=True) == "warn"
@@ -209,7 +242,19 @@ def test_geo_parsers_do_not_call_network():
     assert sb["source"] == "ip.sb"
 
 
-def test_https_status_classification():
+def test_api_probe_uses_models_path_and_matching_host():
+    openai_url = probe_url("api.openai.com")
+    anthropic_url = probe_url("api.anthropic.com")
+    assert openai_url == "https://api.openai.com/v1/models"
+    assert anthropic_url == "https://api.anthropic.com/v1/models"
+    assert probe_url("github.com") == "https://github.com/"
+    openai_headers = probe_headers("api.openai.com")
+    anthropic_headers = probe_headers("api.anthropic.com")
+    assert openai_headers["Host"] == "api.openai.com"
+    assert anthropic_headers["Host"] == "api.anthropic.com"
+    assert openai_headers["Host"] != anthropic_headers["Host"]
+    assert openai_headers["Connection"] == "close"
+    assert anthropic_headers["Connection"] == "close"
     assert classify_https_status("github.com", 200) == "ok"
     assert classify_https_status("google.com", 302) == "ok"
     assert classify_https_status("api.openai.com", 401) == "ok"
@@ -286,6 +331,16 @@ def test_redact_and_isolated_failure():
     assert "203.0.113.10" not in text
     assert "alice" not in text
     assert "2001:db8::10" not in text
+    preserved = redact_text("clock 12:34:56 mac aa:bb:cc:dd:ee:ff")
+    assert "12:34:56" in preserved
+    assert "aa:bb:cc:dd:ee:ff" in preserved
+    full = "2001:0db8:0000:0000:0000:0000:0000:0010"
+    compressed = "2001:db8::10"
+    mapped = "::ffff:192.0.2.1"
+    redacted_ips = redact_text(f"{full} {compressed} {mapped} ::1")
+    for original in (full, compressed, mapped, "::1"):
+        assert original not in redacted_ips
+    assert "2001:0db8:****" in redacted_ips
 
     def boom(_ctx):
         raise RuntimeError("http://alice:secret@203.0.113.10")

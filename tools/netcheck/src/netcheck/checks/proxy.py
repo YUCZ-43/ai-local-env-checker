@@ -236,11 +236,14 @@ def summarize_proxy(facts: dict[str, object], virtual_adapters: list[str], lang:
             f" WSL DNS：{nameservers}；networkingMode：{mode}；Windows 代理{'已启用' if windows_enabled else '未读到或未启用'}；环境变量{'已继承代理' if inherited else '未继承代理'}。",
             f" WSL DNS: {nameservers}; networkingMode: {mode}; Windows proxy {'enabled' if windows_enabled else 'not read or disabled'}; env proxy {'inherited' if inherited else 'not inherited'}.",
         )
-    detail = msg(
-        lang,
-        f"代理来源：{source or '无'} {kind} {display or '未配置'}；配置位置：{', '.join(sources) or '无'}。",
-        f"Proxy source: {source or 'none'} {kind} {display or 'not configured'}; locations: {', '.join(sources) or 'none'}.",
-    )
+    if not url:
+        detail = msg(lang, "未配置代理。", "No proxy configured.")
+    else:
+        detail = msg(
+            lang,
+            f"代理来源：{source} {kind} {display}；配置位置：{', '.join(sources) or '无'}。",
+            f"Proxy source: {source} {kind} {display}; locations: {', '.join(sources) or 'none'}.",
+        )
     safe_facts = _public_facts(facts)
     return CheckResult(
         name="proxy",
@@ -250,7 +253,7 @@ def summarize_proxy(facts: dict[str, object], virtual_adapters: list[str], lang:
         data={
             "enabled": bool(url) or bool(virtual_adapters),
             "explicit": bool(url),
-            "display": display,
+            "display": display or msg(lang, "未配置代理", "No proxy configured"),
             "source": source,
             "kind": kind,
             "facts": safe_facts,

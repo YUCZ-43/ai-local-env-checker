@@ -126,13 +126,22 @@ def classify_ipv6_leak(
     has_global_ipv6: bool,
     direct_ipv6: str | None,
     proxy_ipv6: str | None,
+    direct_ipv4: str | None = None,
+    proxy_ipv4: str | None = None,
 ) -> str:
+    """Fail only for a TUN-style IPv4 takeover that still leaks a different IPv6 exit."""
     if not proxy_active:
         return "skip"
-    if direct_ipv6:
+    tun_took_ipv4 = bool(direct_ipv4 and proxy_ipv4 and direct_ipv4 == proxy_ipv4)
+    ipv6_other_exit = bool(direct_ipv6) and direct_ipv6 != proxy_ipv6
+    if tun_took_ipv4 and ipv6_other_exit:
         return "fail"
-    if has_global_ipv6 or proxy_ipv6:
-        return "warn" if has_global_ipv6 else "ok"
+    if tun_took_ipv4 and not direct_ipv6:
+        return "ok"
+    if direct_ipv6 and not tun_took_ipv4:
+        return "warn"
+    if has_global_ipv6 and not direct_ipv6:
+        return "warn"
     return "ok"
 
 

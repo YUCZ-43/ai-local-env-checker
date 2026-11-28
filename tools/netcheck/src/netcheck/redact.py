@@ -1,28 +1,44 @@
 from __future__ import annotations
 
+import ipaddress
 import re
 from typing import Any
 
 from netcheck.models import CheckResult
 
-_IPV4 = re.compile(r"\b(?:\d{1,3}\.){3}\d{1,3}\b")
-_IPV6 = re.compile(r"\b(?:[0-9a-fA-F]{0,4}:){2,7}[0-9a-fA-F]{0,4}\b")
+_IPV4 = re.compile(r"(?<![\d.])(?:\d{1,3}\.){3}\d{1,3}(?![\d.])")
+_IPV6_CANDIDATE = re.compile(r"(?<![\w:])[0-9A-Fa-f:.]+(?![\w:.])")
 _USERINFO = re.compile(r"(://)[^/\s@]+@")
 _WIN_USER = re.compile(r"([A-Za-z]:\\Users\\)[^\\\s]+", re.IGNORECASE)
 _UNIX_HOME = re.compile(r"(/home/)[^/\s]+")
 _MAC_HOME = re.compile(r"(/Users/)[^/\s]+")
+_MAC = re.compile(r"^[0-9A-Fa-f]{2}(?::[0-9A-Fa-f]{2}){5}$")
+_TIME = re.compile(r"^\d{1,2}:\d{2}:\d{2}$")
 
 
 def mask_proxy_credentials(url: str) -> str:
     return _USERINFO.sub(r"\1***:***@", url)
 
 
+def is_public_ipv6_token(token: str) -> bool:
+    if _MAC.fullmatch(token) or _TIME.fullmatch(token):
+        return False
+    if token.count(":") < 2:
+        return False
+    try:
+        ipaddress.IPv6Address(token)
+    except ValueError:
+        return False
+    return True
+
+
 def mask_ipv6(value: str) -> str:
-    parts = value.split(":")
-    if len(parts) <= 2:
+    try:
+        exploded = ipaddress.IPv6Address(value).exploded
+    except ValueError:
         return "****"
-    keep = parts[:2]
-    return ":".join(keep) + ":****"
+    groups = exploded.split(":")
+    return f"{groups[0]}:{groups[1]}:****"
 
 
 def redact_text(text: str) -> str:
@@ -33,13 +49,21 @@ def redact_text(text: str) -> str:
     text = _UNIX_HOME.sub(r"\1*", text)
     text = _MAC_HOME.sub(r"\1*", text)
 
+    def ipv6(match: re.Match[str]) -> str:
+        token = match.group(0)
+        if not is_public_ipv6_token(token):
+            return token
+        return mask_ipv6(token)
+
+    text = _IPV6_CANDIDATE.sub(ipv6, text)
+
     def ipv4(match: re.Match[str]) -> str:
         octets = match.group(0).split(".")
+        if any(int(octet) > 255 for octet in octets):
+            return match.group(0)
         return f"{octets[0]}.{octets[1]}.*.*"
 
-    text = _IPV4.sub(ipv4, text)
-    text = _IPV6.sub(lambda match: mask_ipv6(match.group(0)), text)
-    return text
+    return _IPV4.sub(ipv4, text)
 
 
 def redact_value(value: Any) -> Any:

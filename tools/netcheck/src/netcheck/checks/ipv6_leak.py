@@ -27,32 +27,37 @@ def run(ctx: RunContext) -> CheckResult:
         has_global_ipv6=ctx.has_global_ipv6,
         direct_ipv6=ctx.direct_ipv6,
         proxy_ipv6=ctx.proxy_ipv6,
+        direct_ipv4=ctx.direct_ipv4,
+        proxy_ipv4=ctx.proxy_ipv4,
     )
+    tun = bool(ctx.direct_ipv4 and ctx.proxy_ipv4 and ctx.direct_ipv4 == ctx.proxy_ipv4)
     detail = msg(
         ctx.lang,
-        f"代理{'已启用' if ctx.proxy_enabled else '未启用'}；本机全局 IPv6 {'有' if ctx.has_global_ipv6 else '无'}；直连 IPv6 出口 {ctx.direct_ipv6 or '无'}；代理 IPv6 出口 {ctx.proxy_ipv6 or '无'}。",
-        f"Proxy {'on' if ctx.proxy_enabled else 'off'}; global IPv6 {'present' if ctx.has_global_ipv6 else 'absent'}; direct IPv6 {ctx.direct_ipv6 or 'none'}; proxy IPv6 {ctx.proxy_ipv6 or 'none'}.",
+        f"代理{'已启用' if ctx.proxy_enabled else '未启用'}；IPv4 {'已由同一出口接管' if tun else '直连与代理出口不同'}；"
+        f"直连 IPv6 {ctx.direct_ipv6 or '无'}；代理 IPv6 {ctx.proxy_ipv6 or '无'}。",
+        f"Proxy {'on' if ctx.proxy_enabled else 'off'}; IPv4 {'uses the same exit as the proxy' if tun else 'direct and proxy exits differ'}; "
+        f"direct IPv6 {ctx.direct_ipv6 or 'none'}; proxy IPv6 {ctx.proxy_ipv6 or 'none'}.",
     )
     if status == "skip":
         suggestion = msg(
             ctx.lang,
-            "当前没有活动代理，IPv6 绕过检查不适用。启用代理后重新运行。",
-            "No active proxy, so the IPv6 bypass check does not apply. Re-run after enabling one.",
+            "当前没有活动代理。这一项只是说明，不代表 IPv6 有问题。",
+            "No active proxy. This item is informational and does not mean IPv6 is a problem.",
         )
     elif status == "fail":
         suggestion = msg(
             ctx.lang,
-            "代理开启时仍然能直接拿到 IPv6 出口，说明 IPv6 可能绕过代理。在代理客户端开启 IPv6 劫持，或暂时禁用本机 IPv6。",
-            "A direct IPv6 exit still works while the proxy is on, so IPv6 may bypass it. Enable IPv6 hijacking in the proxy client, or disable local IPv6 for now.",
+            "IPv4 已经和代理出口相同，说明 TUN 接管了 IPv4，但 IPv6 仍从另一个出口出去。请在代理客户端接管 IPv6，或暂时关闭本机 IPv6。",
+            "IPv4 matches the proxy exit, so TUN has taken over IPv4, but IPv6 leaves through a different exit. Make the proxy client handle IPv6, or disable local IPv6 for now.",
         )
     elif status == "warn":
         suggestion = msg(
             ctx.lang,
-            "本机有全局 IPv6，但没能确认它是否绕过代理。建议在代理里打开 IPv6 模式后再测一次。",
-            "This machine has global IPv6, but bypass could not be confirmed. Turn on the proxy IPv6 mode and test again.",
+            "这是系统代理模式：直连 IPv4 和代理出口不同。系统代理只覆盖遵守代理设置的程序，IPv6 和直连流量会绕过它。",
+            "This is system-proxy mode: direct IPv4 differs from the proxy exit. A system proxy only covers apps that honor it; IPv6 and other direct traffic bypass it.",
         )
     else:
-        suggestion = msg(ctx.lang, "没有观察到绕过代理的 IPv6 出口。", "No IPv6 exit bypassing the proxy was observed.")
+        suggestion = msg(ctx.lang, "没有观察到 IPv6 从另一个出口出去。", "No separate IPv6 exit was observed.")
     return CheckResult(
         name="ipv6-leak",
         status=status,  # type: ignore[arg-type]
@@ -61,7 +66,9 @@ def run(ctx: RunContext) -> CheckResult:
         data={
             "proxy_active": ctx.proxy_enabled,
             "has_global_ipv6": ctx.has_global_ipv6,
-            "direct_ipv6": ctx.direct_ipv6,
-            "proxy_ipv6": ctx.proxy_ipv6,
+        "direct_ipv4": ctx.direct_ipv4,
+        "proxy_ipv4": ctx.proxy_ipv4,
+        "direct_ipv6": ctx.direct_ipv6,
+        "proxy_ipv6": ctx.proxy_ipv6,
         },
     )
