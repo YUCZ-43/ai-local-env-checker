@@ -4,6 +4,7 @@ AI Local Environment Checker is a safe, check-first environment diagnostic toolk
 
 - 中文文档: [README.zh-CN.md](README.zh-CN.md)
 - English Documentation: [README.en-US.md](README.en-US.md)
+- Read-only network health CLI: [tools/netcheck](tools/netcheck/README.md) (`netcheck`, does not change proxy or DNS)
 
 ## v0.4.0 software product MVP direction
 

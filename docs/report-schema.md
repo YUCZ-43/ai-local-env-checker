@@ -19,6 +19,7 @@ Examples are available in:
 - `examples/reports/install-report.example.json`
 - `examples/reports/verify-report.example.json`
 - `examples/reports/product-report.example.json`
+- `examples/reports/network-report.example.json` (`network` section from the read-only `netcheck` tool)
 
 ## Sensitive data
 

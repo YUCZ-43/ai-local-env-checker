@@ -22,6 +22,7 @@ The main CI workflow checks:
 - Latest safe local validation script when present
 - Tracked-file artifact guard for generated outputs and secret-like files
 - Forbidden source scan for local machine paths and fixed proxy-port values
+- `tools/netcheck` unit tests on Ubuntu (`pytest`, no live network required)
 
 The Actions workflow runs safe validation scripts under PowerShell 7 (`pwsh`) for consistent parsing on GitHub-hosted Windows runners. Local validation may still use Windows PowerShell when checking Windows 5.1 compatibility.
 

@@ -1,5 +1,7 @@
 # AI Local Environment Checker
 
+只读网络环境检查见 [tools/netcheck/README.md](tools/netcheck/README.md)（Python CLI `netcheck`，不修改代理或 DNS）。
+
 ## v0.4.0 软件产品 MVP 方向
 
 本项目正在从 v0.3.x 的脚本检测和下载包形态，转向 v0.4.x 的真实软件产品 MVP 架构。

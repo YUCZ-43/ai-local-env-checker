@@ -20,6 +20,7 @@ import {
   type ExamplePlanInfo,
 } from "./services/runnerClient";
 import { loadReportPreview } from "./services/reportClient";
+import { parseNetworkReport, renderNetworkPage, SAMPLE_REPORT_TEXT } from "./services/networkReport";
 import {
   buildToolSummary,
   commandLine as toolCommandLine,
@@ -32,6 +33,7 @@ import {
 type SectionId =
   | "dashboard"
   | "environment"
+  | "network"
   | "toolCatalog"
   | "plan"
   | "policy"
@@ -68,12 +70,14 @@ interface AppState {
   selectedToolId: string;
   confirmationChecked: boolean;
   lastRunResult: string;
+  networkRaw: string;
 }
 
 const labels = {
   "en-US": {
     dashboard: "Dashboard",
     environment: "Environment Check",
+    network: "Network",
     toolCatalog: "Tool Catalog",
     plan: "Install Plan",
     policy: "Risk Review",
@@ -104,6 +108,7 @@ const labels = {
   "zh-CN": {
     dashboard: "仪表盘",
     environment: "环境检查",
+    network: "网络环境",
     toolCatalog: "工具目录",
     plan: "安装计划",
     policy: "风险复核",
@@ -152,6 +157,7 @@ const state: AppState = {
   selectedToolId: "",
   confirmationChecked: false,
   lastRunResult: "No validation, simulation, or dry-run result yet.",
+  networkRaw: SAMPLE_REPORT_TEXT,
 };
 
 function t(key: keyof (typeof labels)["en-US"]): string {
@@ -161,6 +167,7 @@ function t(key: keyof (typeof labels)["en-US"]): string {
 const sections: Array<{ id: SectionId; labelKey: keyof (typeof labels)["en-US"] }> = [
   { id: "dashboard", labelKey: "dashboard" },
   { id: "environment", labelKey: "environment" },
+  { id: "network", labelKey: "network" },
   { id: "toolCatalog", labelKey: "toolCatalog" },
   { id: "plan", labelKey: "plan" },
   { id: "policy", labelKey: "policy" },
@@ -393,6 +400,8 @@ function renderSection(): string {
       return renderDashboard();
     case "environment":
       return renderEnvironment();
+    case "network":
+      return renderNetworkPage(parseNetworkReport(state.networkRaw, state.displayLanguage), state.displayLanguage);
     case "toolCatalog":
       return renderToolCatalog();
     case "plan":
@@ -966,6 +975,26 @@ function bindEvents(): void {
   });
   document.querySelector<HTMLButtonElement>("#doctor-button")?.addEventListener("click", () => {
     appendLog("Doctor preview noted. v0.9.0 does not repair or install from the desktop UI.");
+  });
+  const networkInput = document.querySelector<HTMLTextAreaElement>("#network-report-input");
+  if (networkInput) networkInput.value = state.networkRaw;
+  document.querySelector<HTMLButtonElement>("#network-sample-button")?.addEventListener("click", () => {
+    state.networkRaw = SAMPLE_REPORT_TEXT;
+    appendLog(state.displayLanguage === "zh-CN" ? "已加载脱敏网络报告示例。未修改系统设置。" : "Loaded the sanitized network report. No system settings were changed.");
+  });
+  document.querySelector<HTMLButtonElement>("#network-parse-button")?.addEventListener("click", () => {
+    const raw = document.querySelector<HTMLTextAreaElement>("#network-report-input")?.value ?? "";
+    state.networkRaw = raw;
+    const parsed = parseNetworkReport(raw, state.displayLanguage);
+    appendLog(
+      parsed.ok
+        ? state.displayLanguage === "zh-CN"
+          ? `已解析网络报告，结论 ${parsed.verdict}。只读显示，未修改代理或系统。`
+          : `Parsed network report, verdict ${parsed.verdict}. Display only; proxy and system settings were not changed.`
+        : state.displayLanguage === "zh-CN"
+          ? "网络报告 JSON 无法解析。"
+          : "Could not parse the network report JSON.",
+    );
   });
   document.querySelector<HTMLButtonElement>("#tool-detect-button")?.addEventListener("click", () => void runToolDetectionPreview());
   document.querySelector<HTMLButtonElement>("#tool-plan-button")?.addEventListener("click", () => {
