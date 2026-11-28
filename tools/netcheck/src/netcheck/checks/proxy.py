@@ -4,7 +4,7 @@ import os
 import sys
 from pathlib import Path
 
-from netcheck.classify import preferred_http_proxy, proxy_host, proxy_hosts
+from netcheck.classify import is_web_scheme, join_scheme, preferred_http_proxy, proxy_host, proxy_hosts
 from netcheck.i18n import msg
 from netcheck.models import CheckResult, RunContext
 from netcheck.parsers import (
@@ -121,8 +121,8 @@ def _http_url(value: str) -> str | None:
     text = value.strip()
     if not text or text.lower().startswith("socks"):
         return None
-    url = text if "://" in text else f"http://{text}"
-    if url.lower().startswith(("http://", "https://")):
+    url = text if "://" in text else join_scheme("http", text)
+    if is_web_scheme(url):
         return url
     return None
 
@@ -140,8 +140,8 @@ def select_proxy(facts: dict[str, object]) -> tuple[str | None, str, str]:
         if isinstance(mapping, dict) and mapping.get(key):
             url = str(mapping[key])
             if "://" not in url:
-                url = f"http://{url}"
-            if url.lower().startswith(("http://", "https://")):
+                url = join_scheme("http", url)
+            if is_web_scheme(url):
                 return url, source, key
     os_facts = facts.get("os") if isinstance(facts.get("os"), dict) else {}
     assert isinstance(os_facts, dict)
@@ -163,7 +163,7 @@ def select_proxy(facts: dict[str, object]) -> tuple[str | None, str, str]:
             item = macos.get(kind)
             if isinstance(item, dict) and item.get("enabled") and item.get("server"):
                 port = item.get("port") or "80"
-                return f"http://{item['server']}:{port}", "macos", kind
+                return join_scheme("http", f"{item['server']}:{port}"), "macos", kind
     return None, "", ""
 
 

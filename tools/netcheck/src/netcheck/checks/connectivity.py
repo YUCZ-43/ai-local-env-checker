@@ -5,6 +5,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from typing import Any
 
+from netcheck.classify import is_web_scheme
 from netcheck.i18n import msg
 from netcheck.models import CheckResult, RunContext
 
@@ -59,7 +60,7 @@ def _https_direct(host: str, timeout: float) -> tuple[int | None, str]:
 
 
 def _https_via_proxy(host: str, timeout: float, proxy_url: str) -> tuple[int | None, str]:
-    if not proxy_url.lower().startswith(("http://", "https://")):
+    if not is_web_scheme(proxy_url):
         return None, "socks-not-probed"
     try:
         import requests

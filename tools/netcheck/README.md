@@ -43,8 +43,8 @@ netcheck --timeout 5
 | 参数 | 作用 |
 | --- | --- |
 | `--json` | 把本次结果打成机器可读 JSON |
-| `--html PATH` | 写一份不依赖外链的单文件 HTML |
-| `--schema-report PATH` | 写成仓库 `core/schema/report.schema.json` 能容纳的产品报告，带 `network` 段 |
+| `--html NAME` | 在当前目录写一份不依赖外链的单文件 HTML。只接受文件名，不接受目录 |
+| `--schema-report NAME` | 在当前目录写成仓库 `core/schema/report.schema.json` 能容纳的产品报告，带 `network` 段 |
 | `--redact` | 隐藏完整 IP，以及路径里的用户名。代理密码始终会打码 |
 | `--watch N` | 每 N 秒复检；N 小于 5 时会提高到 5，避免频繁打公共查询接口。只有出口 IP、DNS 或代理状态变化时才报告 |
 | `--trace` | 对目标做一次只读 traceroute / tracert |
@@ -57,7 +57,7 @@ netcheck --timeout 5
 1. **local-network**：网卡、本机 IPv4/IPv6、默认网关、MTU，以及 Clash / mihomo、sing-box、v2rayN、WireGuard 一类虚拟网卡。
 2. **dns**：系统配置的 DNS。再用至少两个公开的 DNS 泄漏检测思路看解析器实际出口：Google 的 `o-o.myaddr.l.google.com` TXT，和 Akamai 的 `whoami.akamai.net` A。然后用 IP 地理接口补国家 / ASN。DNS 出口国家和代理出口国家不一致时会标出。
 3. **proxy**：Windows Internet Settings（`ProxyEnable` / `ProxyServer` / `AutoConfigURL`）、macOS `networksetup`、Linux GNOME `gsettings`、`HTTP_PROXY` / `HTTPS_PROXY` / `ALL_PROXY` / `NO_PROXY`（大小写都看）、Git `http.proxy` / `https.proxy`、npm 和 pip 的代理配置。在 WSL 里还会看 `/etc/resolv.conf`、`/etc/wsl.conf` 的 networking mode，以及 Windows 主机代理能不能从 WSL 连上、环境变量有没有继承。
-4. **egress**：直连和经由已发现 HTTP 代理的公网 IPv4/IPv6，带国家、城市、ASN/ISP。免费接口如果提供托管/数据中心标记，会一并写出。查询有 5 秒超时，并至少有一个备用源（ipinfo.io、ip.sb、ipify、ip-api.com）。
+4. **egress**：直连和经由已发现 HTTP 代理的公网 IPv4/IPv6，带国家、城市、ASN/ISP。免费接口如果提供托管/数据中心标记，会一并写出。查询走 HTTPS，来源包括 ipinfo.io、ip.sb、ipwho.is 和 ipify，单次超时 5 秒。免费接口如果没有托管/数据中心字段，报告里就写“没有返回托管标记”，不再访问只提供明文 HTTP 的查询接口。
 5. **consistency**：系统时区、系统语言区域和出口国家是否一致。不一致只警告，不改系统。
 6. **ipv6-leak**：代理工作时，IPv6 是否还能不经过该 HTTP 代理直接出去。只有 TUN、没有单独 HTTP 代理时，不会假装已经证明泄漏，只会提示你到客户端里确认 IPv6。
 7. **connectivity**：到可配置目标的 DNS 解析时间、TCP 443 连接时间、HTTPS 状态码。有 HTTP 代理时同时测直连和代理。

@@ -294,17 +294,17 @@ def test_cli_json_and_html(monkeypatch, tmp_path, capsys):
         ]
 
     monkeypatch.setattr("netcheck.cli.run_checks", fake_run)
-    html_path = tmp_path / "report.html"
-    schema_path = tmp_path / "schema.json"
-    code = main(["--json", "--lang", "en", "--redact", "--html", str(html_path), "--schema-report", str(schema_path)])
+    monkeypatch.chdir(tmp_path)
+    code = main(["--json", "--lang", "en", "--redact", "--html", "report.html", "--schema-report", "schema.json"])
     assert code == 0
     payload = json.loads(capsys.readouterr().out)
     assert payload["readOnly"] is True
     assert payload["checks"][1]["name"] == "webrtc"
-    assert "WebRTC" in html_path.read_text(encoding="utf-8")
-    schema = json.loads(schema_path.read_text(encoding="utf-8"))
+    assert "WebRTC" in (tmp_path / "report.html").read_text(encoding="utf-8")
+    schema = json.loads((tmp_path / "schema.json").read_text(encoding="utf-8"))
     assert schema["network"]["webrtc"]["automated"] is False
     assert main(["--targets", "bad host"]) == 2
+    assert main(["--html", "../secret.html"]) == 2
 
 
 def test_split_proxy_without_scheme():

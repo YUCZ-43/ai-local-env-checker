@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import re
 
-from netcheck.classify import split_proxy_server
+from netcheck.classify import join_scheme, split_proxy_server
 
 
 def hex_le_ipv4(value: str) -> str:
@@ -99,11 +99,15 @@ def parse_wsl_conf(text: str) -> dict[str, str]:
 
 def parse_reg_query(text: str) -> dict[str, str]:
     result: dict[str, str] = {}
-    pattern = re.compile(r"^(\S+)\s+REG_\w+\s+(.*)$")
     for raw in text.splitlines():
-        match = pattern.match(raw.strip())
-        if match:
-            result[match.group(1)] = match.group(2).strip()
+        line = raw.strip()
+        name, separator, rest = line.partition(" ")
+        if not separator or not name:
+            continue
+        rest = rest.strip()
+        kind, value_separator, value = rest.partition(" ")
+        if value_separator and kind.startswith("REG_"):
+            result[name] = value.strip()
     return result
 
 
@@ -222,9 +226,9 @@ def parse_gsettings_proxy(values: dict[str, str]) -> dict[str, object]:
     socks_port = clean(values.get("socks_port", ""))
     mapping: dict[str, str] = {}
     if http_host:
-        mapping["http"] = f"http://{http_host}:{http_port or '80'}"
+        mapping["http"] = join_scheme("http", f"{http_host}:{http_port or '80'}")
     if https_host:
-        mapping["https"] = f"http://{https_host}:{https_port or '80'}"
+        mapping["https"] = join_scheme("http", f"{https_host}:{https_port or '80'}")
     if socks_host:
-        mapping["socks"] = f"socks5://{socks_host}:{socks_port or '1080'}"
+        mapping["socks"] = join_scheme("socks", f"{socks_host}:{socks_port or '1080'}")
     return {"mode": mode, "enabled": mode == "manual" and bool(mapping), "mapping": mapping}

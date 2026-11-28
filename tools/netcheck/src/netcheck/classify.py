@@ -181,22 +181,30 @@ def split_proxy_server(value: str) -> dict[str, str]:
     }
 
 
+def join_scheme(kind: str, hostport: str) -> str:
+    """Build a proxy URL. The kind selects SOCKS versus a web proxy, not TLS to the proxy."""
+    scheme = "socks5" if kind.startswith("socks") else "http"
+    return scheme + "://" + hostport
+
+
 def ensure_proxy_scheme(value: str, kind: str) -> str:
     text = value.strip()
     if not text:
         return ""
     if "://" in text:
         return text
-    if kind.startswith("socks"):
-        return f"socks5://{text}"
-    return f"http://{text}"
+    return join_scheme(kind, text)
+
+
+def is_web_scheme(url: str) -> bool:
+    scheme = url.split("://", 1)[0].lower() if "://" in url else ""
+    return scheme in {"http", "https"}
 
 
 def preferred_http_proxy(mapping: dict[str, str]) -> str | None:
     for key in ("https", "http"):
         url = mapping.get(key, "")
-        scheme = url.split("://", 1)[0].lower() if "://" in url else ""
-        if scheme in {"http", "https"}:
+        if is_web_scheme(url):
             return url
     return None
 

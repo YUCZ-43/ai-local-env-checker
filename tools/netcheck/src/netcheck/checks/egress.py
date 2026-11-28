@@ -1,13 +1,13 @@
 from __future__ import annotations
 
-from netcheck.classify import classify_egress
+from netcheck.classify import classify_egress, is_web_scheme
 from netcheck.geo import lookup_ip
 from netcheck.i18n import msg
 from netcheck.models import CheckResult, RunContext
 
 
 def _proxy_map(url: str | None) -> dict[str, str] | None:
-    if not url or not url.lower().startswith(("http://", "https://")):
+    if not url or not is_web_scheme(url):
         return None
     return {"http": url, "https": url}
 

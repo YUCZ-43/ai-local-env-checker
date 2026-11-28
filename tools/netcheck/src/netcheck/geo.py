@@ -103,6 +103,25 @@ def parse_ip_api(payload: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def parse_ipwho(payload: dict[str, Any]) -> dict[str, Any]:
+    if payload.get("success") is False:
+        return empty_geo()
+    connection = payload.get("connection") if isinstance(payload.get("connection"), dict) else {}
+    asn_number = connection.get("asn")
+    asn = f"AS{asn_number}" if isinstance(asn_number, int) else None
+    code = payload.get("country_code")
+    return {
+        "ip": payload.get("ip"),
+        "country_code": str(code).upper() if code else None,
+        "country": payload.get("country"),
+        "city": payload.get("city"),
+        "asn": asn,
+        "isp": connection.get("isp") or connection.get("org"),
+        "hosting": None,
+        "source": "ipwho.is",
+    }
+
+
 def parse_ipify(payload: dict[str, Any]) -> dict[str, Any]:
     result = empty_geo()
     result["ip"] = payload.get("ip")
@@ -116,30 +135,6 @@ def _loads(text: str) -> dict[str, Any]:
     except json.JSONDecodeError:
         return {}
     return value if isinstance(value, dict) else {}
-
-
-def _fill_hosting(client: HttpGetter, geo: dict[str, Any], proxies: dict[str, str] | None) -> dict[str, Any]:
-    ip = geo.get("ip")
-    if not ip or geo.get("hosting") is not None or not is_public_ip(str(ip)):
-        return geo
-    url = (
-        "http://ip-api.com/json/"
-        + quote(str(ip))
-        + "?fields=status,country,countryCode,city,isp,org,as,query,hosting"
-    )
-    try:
-        status, text = client.get(url, proxies=proxies)
-    except Exception:
-        return geo
-    if status != 200:
-        return geo
-    extra = parse_ip_api(_loads(text))
-    if extra.get("hosting") is not None:
-        geo["hosting"] = extra["hosting"]
-    for key in ("country_code", "country", "city", "asn", "isp"):
-        if not geo.get(key) and extra.get(key):
-            geo[key] = extra[key]
-    return geo
 
 
 def lookup_ip(
@@ -161,12 +156,7 @@ def lookup_ip(
             [
                 (f"https://ipinfo.io/{encoded}/json", parse_ipinfo),
                 (f"https://api.ip.sb/geoip/{encoded}", parse_ip_sb),
-                (
-                    "http://ip-api.com/json/"
-                    + encoded
-                    + "?fields=status,country,countryCode,city,isp,org,as,query,hosting",
-                    parse_ip_api,
-                ),
+                (f"https://ipwho.is/{encoded}", parse_ipwho),
             ]
         )
     elif ipv6:
@@ -181,11 +171,8 @@ def lookup_ip(
             [
                 ("https://ipinfo.io/json", parse_ipinfo),
                 ("https://api.ip.sb/geoip", parse_ip_sb),
+                ("https://ipwho.is/", parse_ipwho),
                 ("https://api.ipify.org?format=json", parse_ipify),
-                (
-                    "http://ip-api.com/json/?fields=status,country,countryCode,city,isp,org,as,query,hosting",
-                    parse_ip_api,
-                ),
             ]
         )
     found = empty_geo()
@@ -211,6 +198,4 @@ def lookup_ip(
         detailed = lookup_ip(client, str(found["ip"]), proxies=proxies, ipv6=False)
         if detailed.get("country_code") or detailed.get("asn"):
             found = detailed
-    if found.get("ip"):
-        return _fill_hosting(client, found, proxies)
-    return found
+    return found if found.get("ip") else empty_geo()

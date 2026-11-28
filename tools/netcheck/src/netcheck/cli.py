@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 import time
 from pathlib import Path
@@ -70,12 +71,25 @@ def snapshot(ctx: RunContext) -> dict:
     return redact_value(data) if ctx.redact else data
 
 
+_REPORT_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,80}")
+
+
+def report_file(raw: str) -> Path:
+    name = raw.strip()
+    if _REPORT_NAME.fullmatch(name) is None or name in {".", ".."} or ".." in name:
+        raise SystemExit("report path must be a plain file name in the current directory")
+    destination = Path.cwd().joinpath(name).resolve()
+    if destination.parent != Path.cwd().resolve():
+        raise SystemExit("report path must stay in the current directory")
+    return destination
+
+
 def emit(ctx: RunContext, results: list, *, as_json: bool, html_path: str | None, schema_path: str | None) -> str:
     verdict = verdict_of(results)
     if html_path:
-        Path(html_path).write_text(render_html(results, lang=ctx.lang), encoding="utf-8")
+        report_file(html_path).write_text(render_html(results, lang=ctx.lang), encoding="utf-8")
     if schema_path:
-        Path(schema_path).write_text(
+        report_file(schema_path).write_text(
             json.dumps(build_product_report(ctx, results), ensure_ascii=False, indent=2) + "\n",
             encoding="utf-8",
         )
@@ -119,17 +133,21 @@ def main(argv: list[str] | None = None) -> int:
     while True:
         results = run_checks(ctx)
         current = snapshot(ctx)
-        if previous is None:
-            verdict = emit(ctx, results, as_json=args.json, html_path=args.html, schema_path=args.schema_report)
-        else:
-            changes = watch_changes(previous, current)
-            if args.json:
-                if changes:
-                    json.dump({"changed": changes, "snapshot": current}, sys.stdout, ensure_ascii=False)
-                    sys.stdout.write("\n")
+        try:
+            if previous is None:
+                verdict = emit(ctx, results, as_json=args.json, html_path=args.html, schema_path=args.schema_report)
             else:
-                render_watch_changes(changes, current, lang=ctx.lang)
-            verdict = verdict_of(results)
+                changes = watch_changes(previous, current)
+                if args.json:
+                    if changes:
+                        json.dump({"changed": changes, "snapshot": current}, sys.stdout, ensure_ascii=False)
+                        sys.stdout.write("\n")
+                else:
+                    render_watch_changes(changes, current, lang=ctx.lang)
+                verdict = verdict_of(results)
+        except SystemExit as exc:
+            print(exc, file=sys.stderr)
+            return 2
         previous = current
         if interval is None:
             return 1 if verdict == "fail" else 0
