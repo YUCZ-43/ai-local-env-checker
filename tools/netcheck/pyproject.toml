@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "netcheck"
+version = "0.1.0"
+description = "Read-only network environment health check for local AI tooling."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "See repository LICENSE" }
+authors = [{ name = "AI Local Environment Checker maintainers" }]
+dependencies = [
+  "requests>=2.31.0,<3",
+  "rich>=13.7.0,<15",
+  "psutil>=5.9.0,<8",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=7.4"]
+
+[project.scripts]
+netcheck = "netcheck.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

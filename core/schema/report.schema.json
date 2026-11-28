@@ -314,6 +314,79 @@
         },
         "summary": {
           "$ref": "#/$defs/FlexibleObject"
+        },
+        "network": {
+          "$ref": "#/$defs/NetworkSection"
+        }
+      }
+    },
+    "NetworkSection": {
+      "type": "object",
+      "additionalProperties": true,
+      "description": "Read-only network environment section produced by tools/netcheck.",
+      "required": ["category", "readOnly", "checks", "webrtc"],
+      "properties": {
+        "category": {
+          "const": "network"
+        },
+        "readOnly": {
+          "type": "boolean"
+        },
+        "verdict": {
+          "type": "string"
+        },
+        "checks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": true,
+            "required": ["name", "status", "detail", "suggestion"],
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "status": {
+                "enum": ["ok", "warn", "fail", "skip"]
+              },
+              "detail": {
+                "type": "string"
+              },
+              "suggestion": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "webrtc": {
+          "type": "object",
+          "additionalProperties": true,
+          "required": ["automated"],
+          "properties": {
+            "automated": {
+              "type": "boolean"
+            },
+            "status": {
+              "type": "string"
+            },
+            "steps": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "consistency": {
+          "$ref": "#/$defs/FlexibleObject"
+        },
+        "egress": {
+          "$ref": "#/$defs/FlexibleObject"
+        },
+        "dns": {
+          "$ref": "#/$defs/FlexibleObject"
+        },
+        "proxy": {
+          "$ref": "#/$defs/FlexibleObject"
         }
       }
     },

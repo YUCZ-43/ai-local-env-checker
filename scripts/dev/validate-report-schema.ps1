@@ -83,6 +83,7 @@ $schemaPath = "core/schema/report.schema.json"
 $installExamplePath = "examples/reports/install-report.example.json"
 $verifyExamplePath = "examples/reports/verify-report.example.json"
 $productExamplePath = "examples/reports/product-report.example.json"
+$networkExamplePath = "examples/reports/network-report.example.json"
 
 Write-Host "Checking report schema JSON..."
 $null = Read-JsonFile -RelativePath $schemaPath
@@ -91,6 +92,7 @@ Write-Host "Checking example report JSON..."
 $installExample = Read-JsonFile -RelativePath $installExamplePath
 $verifyExample = Read-JsonFile -RelativePath $verifyExamplePath
 $productExample = Read-JsonFile -RelativePath $productExamplePath
+$networkExample = Read-JsonFile -RelativePath $networkExamplePath
 
 Write-Host "Checking example report structure..."
 Assert-JsonProperty -Object $installExample -Name "Meta" -RelativePath $installExamplePath
@@ -101,5 +103,18 @@ Assert-AnyJsonProperty -Object $verifyExample -Names @("Status", "Commands") -Re
 
 Assert-JsonProperty -Object $productExample -Name "meta" -RelativePath $productExamplePath
 Assert-JsonProperty -Object $productExample -Name "summary" -RelativePath $productExamplePath
+
+Assert-JsonProperty -Object $networkExample -Name "meta" -RelativePath $networkExamplePath
+Assert-JsonProperty -Object $networkExample -Name "summary" -RelativePath $networkExamplePath
+Assert-JsonProperty -Object $networkExample -Name "network" -RelativePath $networkExamplePath
+if ($networkExample.network.category -ne "network") {
+    throw "$networkExamplePath network.category must be 'network'."
+}
+if ($networkExample.network.readOnly -ne $true) {
+    throw "$networkExamplePath network.readOnly must be true."
+}
+if ($networkExample.network.webrtc.automated -ne $false) {
+    throw "$networkExamplePath network.webrtc.automated must be false."
+}
 
 Write-Host "Report schema validation checks passed."

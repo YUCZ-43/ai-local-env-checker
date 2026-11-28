@@ -1,0 +1,4 @@
+requests>=2.31.0,<3
+rich>=13.7.0,<15
+psutil>=5.9.0,<8
+pytest>=7.4

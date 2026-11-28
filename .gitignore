@@ -74,6 +74,14 @@ Thumbs.db
 .codex/
 .claude/
 
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+*.egg-info/
+.mypy_cache/
+
 # PowerShell local debug
 *.ps1xml
 *.psm1.bak

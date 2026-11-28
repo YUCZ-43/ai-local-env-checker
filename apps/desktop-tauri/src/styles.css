@@ -120,6 +120,8 @@ body::after {
 }
 
 .sidebar {
+  max-height: 100vh;
+  overflow: auto;
   border-right: 1px solid var(--border);
   background:
     linear-gradient(180deg, rgba(255, 255, 255, 0.72), rgba(238, 248, 255, 0.62)),
@@ -1095,6 +1097,7 @@ input:focus-visible {
   }
 
   .sidebar {
+    max-height: none;
     border-right: 0;
     border-bottom: 1px solid var(--border);
   }
@@ -1115,4 +1118,48 @@ input:focus-visible {
     grid-template-columns: 1fr;
     flex-direction: column;
   }
+}
+
+.network-panel .network-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0;
+}
+
+.network-input {
+  width: 100%;
+  min-height: 140px;
+  margin-bottom: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-elevated);
+  color: var(--text-primary);
+  padding: 12px;
+  font: 13px/1.45 ui-monospace, "Cascadia Code", Consolas, monospace;
+}
+
+.network-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.network-table th,
+.network-table td {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+}
+
+.table-wrap {
+  overflow-x: auto;
+}
+
+.manual-card {
+  border-style: dashed;
+}
+
+.network-error {
+  color: var(--danger);
 }

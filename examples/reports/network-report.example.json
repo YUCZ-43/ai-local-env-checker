@@ -1,0 +1,246 @@
+{
+  "meta": {
+    "version": "netcheck-0.1.0",
+    "platform": "windows",
+    "timestamp": "2026-01-01T00:00:00Z",
+    "checkOnly": true,
+    "tool": "netcheck",
+    "language": "zh-CN",
+    "redacted": true
+  },
+  "checks": [
+    {
+      "name": "local-network",
+      "status": "warn",
+      "details": "活动网卡 2 个，默认网关 192.0.2.1，MTU 1500；虚拟网卡：Meta。",
+      "value": "确认这些虚拟网卡来自你正在使用的代理客户端。"
+    },
+    {
+      "name": "proxy",
+      "status": "ok",
+      "details": "代理来源：env https_proxy http://***:***@192.0.2.1:7890。",
+      "value": "已发现代理配置。netcheck 只读取，不会修改它。"
+    },
+    {
+      "name": "egress",
+      "status": "warn",
+      "details": "直连 IPv4 203.0.113.10（CN）。代理出口 IPv4 198.51.100.23（US Los Angeles AS15169）。免费接口标记该出口为托管/数据中心。",
+      "value": "出口落在托管或数据中心网段。"
+    },
+    {
+      "name": "dns",
+      "status": "warn",
+      "details": "系统 DNS：192.0.2.53。解析器出口：203.0.113.8（CN AS4134）。对照国家：US。",
+      "value": "DNS 出口国家和代理出口国家不一致，可能存在 DNS 泄漏。"
+    },
+    {
+      "name": "consistency",
+      "status": "warn",
+      "details": "时区 China Standard Time（CN），区域 zh-CN（CN），出口国家 US。",
+      "value": "时区、系统语言区域和出口国家不一致。"
+    },
+    {
+      "name": "ipv6-leak",
+      "status": "fail",
+      "details": "代理已启用；直连 IPv6 出口 2001:db8::10。",
+      "value": "IPv6 可能绕过代理。请在代理客户端开启 IPv6 劫持，或暂时禁用本机 IPv6。"
+    },
+    {
+      "name": "connectivity",
+      "status": "warn",
+      "details": "直连 HTTPS 正常 0/1；经代理 HTTPS 正常 1/2。claude.ai：可达，但可能被地区限制（HTTP 403）。",
+      "value": "这些地址能连上，但 HTTP 403/451 常常表示地区限制。"
+    },
+    {
+      "name": "webrtc",
+      "status": "skip",
+      "details": "WebRTC 泄漏只能在浏览器里看到，命令行无法代替这次检查。",
+      "value": "用你平时访问 AI 网站的同一个浏览器打开测试页。"
+    }
+  ],
+  "summary": {
+    "status": "fail",
+    "passed": 1,
+    "failed": 1,
+    "warnings": 5,
+    "skipped": 1,
+    "verdictText": "网络环境存在 1 项失败，访问 AI 服务前需要先处理。"
+  },
+  "network": {
+    "category": "network",
+    "readOnly": true,
+    "verdict": "fail",
+    "checks": [
+      {
+        "name": "local-network",
+        "status": "warn",
+        "detail": "活动网卡 2 个，默认网关 192.0.2.1，MTU 1500；虚拟网卡：Meta。",
+        "suggestion": "确认这些虚拟网卡来自你正在使用的代理客户端，并检查分流是否覆盖 AI 域名。",
+        "data": {
+          "virtual_adapters": ["Meta"]
+        }
+      },
+      {
+        "name": "proxy",
+        "status": "ok",
+        "detail": "代理来源：env https_proxy http://***:***@192.0.2.1:7890。",
+        "suggestion": "已发现代理配置。netcheck 只读取，不会修改它。",
+        "data": {
+          "enabled": true,
+          "display": "http://***:***@192.0.2.1:7890"
+        }
+      },
+      {
+        "name": "egress",
+        "status": "warn",
+        "detail": "直连 IPv4 203.0.113.10（CN）。代理出口 IPv4 198.51.100.23（US Los Angeles AS15169）。",
+        "suggestion": "出口落在托管或数据中心网段。",
+        "data": {
+          "direct": {
+            "ipv4": "203.0.113.10",
+            "country": "CN",
+            "hosting": false
+          },
+          "proxy": {
+            "ipv4": "198.51.100.23",
+            "country": "US",
+            "city": "Los Angeles",
+            "asn": "AS15169",
+            "hosting": true
+          }
+        }
+      },
+      {
+        "name": "dns",
+        "status": "warn",
+        "detail": "系统 DNS：192.0.2.53。解析器出口：203.0.113.8（CN AS4134）。对照国家：US。",
+        "suggestion": "DNS 出口国家和代理出口国家不一致，可能存在 DNS 泄漏。",
+        "data": {
+          "servers": ["192.0.2.53"],
+          "countries": ["CN"],
+          "egress_ips": ["203.0.113.8"]
+        }
+      },
+      {
+        "name": "consistency",
+        "status": "warn",
+        "detail": "时区 China Standard Time（CN），区域 zh-CN（CN），出口国家 US。",
+        "suggestion": "时区、系统语言区域和出口国家不一致。",
+        "data": {
+          "timezone": "China Standard Time",
+          "locale": "zh-CN",
+          "egress_country": "US",
+          "reasons": ["timezone:CN!=egress:US", "locale:CN!=egress:US"]
+        }
+      },
+      {
+        "name": "ipv6-leak",
+        "status": "fail",
+        "detail": "代理已启用；直连 IPv6 出口 2001:db8::10。",
+        "suggestion": "IPv6 可能绕过代理。",
+        "data": {
+          "proxy_active": true,
+          "direct_ipv6": "2001:db8::10"
+        }
+      },
+      {
+        "name": "connectivity",
+        "status": "warn",
+        "detail": "直连 HTTPS 正常 0/1；经代理 HTTPS 正常 1/2。claude.ai：可达，但可能被地区限制（HTTP 403）。",
+        "suggestion": "这些地址能连上，但 HTTP 403/451 常常表示地区限制。确认当前出口国家是否被目标站点接受。",
+        "data": {
+          "probes": [
+            {
+              "target": "google.com",
+              "via": "direct",
+              "dns_ms": 18.0,
+              "tcp_ms": null,
+              "https_status": null,
+              "outcome": "fail",
+              "note": "TimeoutError",
+              "error": "TimeoutError"
+            },
+            {
+              "target": "chatgpt.com",
+              "via": "proxy",
+              "dns_ms": 12.0,
+              "tcp_ms": 86.0,
+              "https_status": 200,
+              "outcome": "ok",
+              "note": "",
+              "error": ""
+            },
+            {
+              "target": "claude.ai",
+              "via": "proxy",
+              "dns_ms": 14.0,
+              "tcp_ms": 91.0,
+              "https_status": 403,
+              "outcome": "warn",
+              "note": "可达，但可能被地区限制（HTTP 403）",
+              "error": ""
+            }
+          ]
+        }
+      },
+      {
+        "name": "webrtc",
+        "status": "skip",
+        "detail": "WebRTC 泄漏只能在浏览器里看到，命令行无法代替这次检查。",
+        "suggestion": "用你平时访问 AI 网站的同一个浏览器配置。",
+        "data": {
+          "automated": false,
+          "steps": [
+            "用你平时访问 AI 网站的同一个浏览器配置。",
+            "保持代理处于日常状态，打开 https://browserleaks.com/webrtc 或 https://ipleak.net。",
+            "把页面里 WebRTC 显示的公网 IP，和本报告的出口 IP 对比。",
+            "如果国家不同，或露出了真实客户端地址，说明浏览器可能绕过了代理。",
+            "在浏览器中关闭 WebRTC，或打开代理客户端的 WebRTC 防护，然后刷新测试页。",
+            "命令行无法完成这项检测。这里只提供手动步骤，不会把它记成自动通过或失败。"
+          ]
+        }
+      }
+    ],
+    "egress": {
+      "country": "US",
+      "direct": {
+        "ipv4": "203.0.113.10",
+        "country": "CN"
+      },
+      "proxy": {
+        "ipv4": "198.51.100.23",
+        "country": "US",
+        "city": "Los Angeles",
+        "asn": "AS15169",
+        "hosting": true
+      }
+    },
+    "dns": {
+      "servers": ["192.0.2.53"],
+      "egressIps": ["203.0.113.8"],
+      "countries": ["CN"]
+    },
+    "proxy": {
+      "enabled": true,
+      "display": "http://***:***@192.0.2.1:7890",
+      "source": "env"
+    },
+    "consistency": {
+      "timezone": "China Standard Time",
+      "locale": "zh-CN",
+      "egressCountry": "US"
+    },
+    "webrtc": {
+      "automated": false,
+      "status": "skip",
+      "steps": [
+        "用你平时访问 AI 网站的同一个浏览器配置。",
+        "保持代理处于日常状态，打开 https://browserleaks.com/webrtc 或 https://ipleak.net。",
+        "把页面里 WebRTC 显示的公网 IP，和本报告的出口 IP 对比。",
+        "如果国家不同，或露出了真实客户端地址，说明浏览器可能绕过了代理。",
+        "在浏览器中关闭 WebRTC，或打开代理客户端的 WebRTC 防护，然后刷新测试页。",
+        "命令行无法完成这项检测。这里只提供手动步骤，不会把它记成自动通过或失败。"
+      ]
+    }
+  }
+}
